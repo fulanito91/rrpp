@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Autoevaluaciones RRPP</title>
+  <style>
+    :root{
+      --bg:#f4f6f8; --card:#fff; --text:#111827; --muted:#6b7280; --border:#d1d5db;
+      --shadow:0 2px 10px rgba(0,0,0,.08);
+      --ok-bg:#c8f7c5; --ok-border:#16a34a;
+      --bad-bg:#f7c5c5; --bad-border:#dc2626;
+      --btn:#111827; --btn-text:#fff; --btn-hover:#0b1220;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);padding:20px}
+    .container{max-width:980px;margin:0 auto}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+    h1{margin:0;font-size:24px;letter-spacing:.2px}
+    .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .btn{appearance:none;border:1px solid var(--btn);background:var(--btn);color:var(--btn-text);padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:800;box-shadow:var(--shadow);transition:transform .05s ease,background .2s ease}
+    .btn:hover{background:var(--btn-hover)}
+    .btn:active{transform:scale(.99)}
+    .pill{background:var(--card);border:1px solid var(--border);border-radius:999px;padding:8px 12px;box-shadow:var(--shadow);font-weight:800;color:var(--muted)}
+    .question{background:var(--card);border:1px solid var(--border);padding:18px;margin-bottom:14px;border-radius:14px;box-shadow:var(--shadow)}
+    .question h3{margin:0 0 10px 0;font-size:16px;line-height:1.35}
+    .topic{display:inline-block;margin-bottom:10px;font-weight:900;color:var(--muted);font-size:12px;letter-spacing:.4px;text-transform:uppercase}
+    .answers{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .answers button{text-align:left;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#f9fafb;cursor:pointer;transition:background .2s ease,transform .05s ease;font-size:14px;line-height:1.35}
+    .answers button:hover{background:#eef2f7}
+    .answers button:active{transform:scale(.995)}
+    .answers button:disabled{cursor:not-allowed;opacity:.97}
+    .correct{background:var(--ok-bg)!important;border:2px solid var(--ok-border)!important}
+    .incorrect{background:var(--bad-bg)!important;border:2px solid var(--bad-border)!important}
+    .hint{margin-top:10px;font-weight:900;display:none}
+    .hint.ok{color:var(--ok-border)}
+    .hint.bad{color:var(--bad-border)}
+    @media (max-width: 520px){
+      body{padding:12px}
+      h1{font-size:20px}
+      .question{padding:14px}
+      .answers button{padding:12px;font-size:15px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Autoevaluaciones RRPP</h1>
+      <div class="controls">
+        <div class="pill" id="statusPill">Respondidas: 0 / 0</div>
+        <button class="btn" id="resetBtn" type="button">Reiniciar test</button>
+      </div>
+    </header>
+
+    <div id="quiz"></div>
+  </div>
+
+  <script>
+    // Clave (75 respuestas) en el mismo orden que el PDF (Tema 1..5)
+    const answerKey = [
+      "d","c","d","c","a","c","a","c","a","a","b","b","d","b","a",
+      "d","b","c","d","d","d","b","d","c","b","a","b","a","a","d",
+      "c","a","a","c","c","d","b","a","d","c","d","c","a","a","c",
+      "a","b","d","a","d","a","c","c","c","d","d","c","c","b","d",
+      "c","a","d","a","b","c","a","b","c","a","d","a","b","c","c"
+    ];
+
+    // 75 preguntas del PDF, en orden
+    const rawQuestions = [
+      // TEMA 1 (15)
+      {topic:"Tema 1", q:"¿Cuál de las siguientes opciones no es un beneficio para la empresa que quiere generar una imagen corporativa positiva?",
+        a:{a:"Crear una conexión del público con la empresa.", b:"Generar alianzas.", c:"Ayuda a aumentar las ventas.", d:"Hacer que el público no pueda identificarse con la empresa ni sus productos."}},
+      {topic:"Tema 1", q:"¿Qué herramienta del departamento de RR. PP. utilizaré si quiero posicionar la opinión de mi empresa respecto a un suceso político que tiene repercusión directa sobre el sector?",
+        a:{a:"Conferencia de prensa.", b:"Dosier de prensa.", c:"Nota de prensa.", d:"Comunicado de prensa."}},
+      {topic:"Tema 1", q:"Los mensajes que la organización quiere transmitir al mercado y al sector deben estar recogidos en:",
+        a:{a:"Un dosier de prensa.", b:"Un cronograma de acciones.", c:"Una nota de prensa.", d:"El manual de RR. PP."}},
+      {topic:"Tema 1", q:"¿En qué fase del proceso de trabajo en RR. PP. establecemos los recursos humanos, económicos y materiales disponibles?",
+        a:{a:"Fase de ejecución.", b:"Fase de evaluación.", c:"Fase de planificación.", d:"Fase de investigación."}},
+      {topic:"Tema 1", q:"¿Cómo se le suele denominar al profesional que coordina la comunicación interna y externa de una organización?",
+        a:{a:"Dircom.", b:"Periodista.", c:"Gerente.", d:"CEO."}},
+      {topic:"Tema 1", q:"¿Cuál de los factores siguientes no contribuye a la formación de la opinión pública?",
+        a:{a:"La educación.", b:"La información.", c:"Los balances económicos.", d:"La propaganda y la publicidad."}},
+      {topic:"Tema 1", q:"¿Cuál de los siguientes departamentos colabora con la imagen corporativa de la empresa?",
+        a:{a:"Recursos Humanos.", b:"Contabilidad.", c:"Producción.", d:"Administración."}},
+      {topic:"Tema 1", q:"¿Cómo se le denomina al colectivo con intereses comunes que lleva a cabo acciones dirigidas a influir sobre la Administración pública?",
+        a:{a:"Dircom.", b:"Periodista.", c:"Lobby.", d:"Influencer."}},
+      {topic:"Tema 1", q:"¿Cuál de las siguientes no es una función de los gabinetes de comunicación?",
+        a:{a:"De publicidad.", b:"Portavoz.", c:"De servicio.", d:"Investigación."}},
+      {topic:"Tema 1", q:"La empresa ha decidido donar 5 000 € a una organización de fútbol juvenil de la ciudad donde se ubica para la realización de un partido solidario. ¿Qué tipo de acción es?",
+        a:{a:"Mecenazgo.", b:"Medios de comunicación.", c:"Publicidad directa.", d:"Patrocinio."}},
+      {topic:"Tema 1", q:"Si la organización quiere establecer una comunicación con interlocutores políticos, ¿qué tipo de acción de relaciones públicas desarrollará?",
+        a:{a:"Campañas de publicidad.", b:"Relaciones públicas externas.", c:"Relaciones públicas internas.", d:"Relaciones públicas mixtas."}},
+      {topic:"Tema 1", q:"Las acciones de mecenazgo se corresponden con las de tipo:",
+        a:{a:"Deportivo.", b:"Cultural o artístico.", c:"Institucional.", d:"De medios de comunicación."}},
+      {topic:"Tema 1", q:"Cuando la organización tiene como objetivo la creación de un mensaje positivo sobre sus valores y su misión, ¿qué concepto clave utiliza?",
+        a:{a:"Opinión pública.", b:"Responsabilidad social.", c:"Personas influyentes.", d:"Publicidad institucional."}},
+      {topic:"Tema 1", q:"¿En qué fase del proceso de trabajo en RR. PP. estableceremos las prioridades según el presupuesto otorgado?",
+        a:{a:"Fase de evaluación.", b:"Fase de planificación.", c:"Fase de ejecución.", d:"Fase de investigación."}},
+      {topic:"Tema 1", q:"¿Cuál de las siguientes características no corresponde a las RR. PP. empresariales?",
+        a:{a:"Van dirigidas a públicos iguales, totalmente unificados.", b:"Buscan crear climas de confianza.", c:"La información es veraz y completa.", d:"Es una actividad planificada."}},
+
+      // TEMA 2 (15)
+      {topic:"Tema 2", q:"¿En qué etapa de la planificación de un evento decidiremos con qué presupuesto vamos a contar?",
+        a:{a:"Etapa de evaluación", b:"Etapa logística", c:"Etapa estratégica", d:"Etapa estructural"}},
+      {topic:"Tema 2", q:"Vamos a convocar una rueda de prensa para comunicar una noticia importante de la empresa. ¿Qué elemento es importante diseñar para los periodistas?",
+        a:{a:"Mensaje de voz con los detalles", b:"Kit de prensa", c:"Email corporativo", d:"Nota de prensa"}},
+      {topic:"Tema 2", q:"¿Qué tipo de documento deberemos elaborar después del evento para recoger toda la información relevante de la celebración?",
+        a:{a:"Informe presupuestario", b:"Informe de Google Analytics", c:"Memoria", d:"Kit de prensa"}},
+      {topic:"Tema 2", q:"¿Qué acrónimo se utiliza para denominar el turismo de negocios?",
+        a:{a:"BTL", b:"TUROCI", c:"MACE", d:"MICE"}},
+      {topic:"Tema 2", q:"Días antes de la celebración de un evento es importante realizar…",
+        a:{a:"Un ajuste del presupuesto", b:"Lista de llamadas a patrocinadores", c:"Envío de emails de agradecimiento", d:"Una checklist con los puntos clave y los detalles"}},
+      {topic:"Tema 2", q:"¿Cuál de los siguientes perfiles profesionales implicados en la organización de un evento es el que dispone de la capacidad y autoridad para tomar decisiones?",
+        a:{a:"El organizador", b:"El proveedor de servicios", c:"Los medios de comunicación", d:"El promotor"}},
+      {topic:"Tema 2", q:"Entre los diferentes tipos de organizadores de eventos, ¿cuál está especializado en destinos?",
+        a:{a:"BTC: Business Travel Center", b:"DMC: Destination Management Company", c:"OPC: Organizadores profesionales de congresos", d:"Convention Bureau"}},
+      {topic:"Tema 2", q:"¿Para qué tipo de acción utilizaré aplicaciones como la de Ticketea?",
+        a:{a:"Para la gestión de proveedores", b:"Para evaluar el impacto social del evento", c:"Para ver la ubicación del evento en una aplicación de mapas", d:"Para las inscripciones para el evento o la compra de entradas"}},
+      {topic:"Tema 2", q:"¿Cómo se denomina el proceso de diseño, planificación y producción de congresos, festivales, ceremonias u otro tipo de reuniones?",
+        a:{a:"Estrategia de comunicación", b:"Agenda setting", c:"Organización de eventos (evento planning)", d:"Gestión de eventos"}},
+      {topic:"Tema 2", q:"La empresa donde trabajo quiere realizar un evento periódico que le permita incorporar ponencias, conferencias y asambleas durante los tres días de celebración. ¿Qué tipo de evento sería más recomendable?",
+        a:{a:"Recepción", b:"Congreso", c:"Rueda de prensa", d:"Feria"}},
+      {topic:"Tema 2", q:"¿Cuál es el principal objetivo de la realización de una feria?",
+        a:{a:"Estimulación económica del sector o zona geográfica", b:"Fidelización de clientes", c:"Difundir información corporativa", d:"Establecer un espacio de debate"}},
+      {topic:"Tema 2", q:"¿Qué elemento de marketing es importante en la comunicación de un evento para convertir los visitantes en leads?",
+        a:{a:"Campaña de radio", b:"Landing page del evento", c:"Email", d:"Comentarios en las redes sociales"}},
+      {topic:"Tema 2", q:"Adobe Connect, Hubilo, Godcast, Hopin… ¿Para qué tipo de eventos se suelen utilizar estas herramientas digitales?",
+        a:{a:"Eventos virtuales", b:"Eventos presenciales", c:"Eventos asíncronos", d:"Eventos en el metaverso"}},
+      {topic:"Tema 2", q:"¿Cómo se denomina el equipo que se encarga de la organización de una recepción?",
+        a:{a:"Comité de recepción", b:"Agencia de planificación", c:"Comité Event Planner", d:"Comité de planificación"}},
+      {topic:"Tema 2", q:"¿Cuál de los siguientes actos se considera de carácter empresarial?",
+        a:{a:"Comida o almuerzo", b:"Torneo", c:"Team building", d:"Convención"}},
+
+      // TEMA 3 (15)
+      {topic:"Tema 3", q:"Buscamos un lugar para realizar nuestro evento que disponga de un equipo humano especializado. ¿Qué tipo de recinto será el más adecuado?",
+        a:{a:"Recintos feriales.", b:"Hoteles.", c:"Palacios y centros de congresos.", d:"Lugares singulares, como una bodega o un centro gastronómico."}},
+      {topic:"Tema 3", q:"¿Qué datos se considera que tienen un nivel más alto de seguridad?",
+        a:{a:"Ideologías políticas.", b:"Datos bancarios.", c:"Estilo de vida.", d:"Datos financieros."}},
+      {topic:"Tema 3", q:"En cuanto a los tipos de servicios de catering, ¿cuál elegiremos si buscamos un aperitivo que pueda tomarse con la mano y sin necesidad de cubiertos?",
+        a:{a:"Cóctel.", b:"Recepción.", c:"Brunch.", d:"Vernissage."}},
+      {topic:"Tema 3", q:"¿Qué documento debemos elaborar y enviar a las empresas proveedoras de cada servicio en la fase de búsqueda?",
+        a:{a:"Modelos de contratos de servicios.", b:"Guion del pos evento.", c:"Documento de briefing.", d:"Presupuesto del evento completo."}},
+      {topic:"Tema 3", q:"¿Para quién es de obligado cumplimiento la normativa de protección de datos?",
+        a:{a:"Para personas jurídicas solamente.", b:"Para personas físicas solamente.", c:"Para personas físicas o jurídicas.", d:"Solo es aconsejable su cumplimiento, no obligado."}},
+      {topic:"Tema 3", q:"¿Cuál de las siguientes actividades genera un alto engagement en un evento?",
+        a:{a:"Ponencias magistrales.", b:"Mesas redondas.", c:"Encuestas de satisfacción.", d:"Actividades de gamificación."}},
+      {topic:"Tema 3", q:"¿Cuál de las siguientes informaciones no debe estar contenida en un plan de autoprotección?",
+        a:{a:"Inventario de las medidas y medios de autoprotección.", b:"Plan de marketing y comunicación.", c:"Identificación de los titulares de la actividad.", d:"Plan de actuación de emergencias."}},
+      {topic:"Tema 3", q:"¿Qué rige el Real Decreto 393/2007 por el que se aprueba la Norma Básica de Autoprotección?",
+        a:{a:"La seguridad en la organización de eventos.", b:"La publicidad en la organización de eventos.", c:"La comunicación en la organización de eventos.", d:"Los recursos humanos en la organización de eventos."}},
+      {topic:"Tema 3", q:"¿Es conveniente contactar a la Spain Convention Bureau (SCB) una vez seleccionada la ciudad candidata a albergar un evento?",
+        a:{a:"Es obligatorio para establecer un contrato de exclusividad del evento.", b:"Es obligatorio para solicitar el permiso de realización del evento.", c:"No es necesario, ya que no aportan información clave para nuestro evento.", d:"Es conveniente para estudiar el lugar más adecuado y encontrar asesoramiento."}},
+      {topic:"Tema 3", q:"¿Qué documento deberemos elaborar para el control de riesgos en un evento?",
+        a:{a:"Una checklist de acciones.", b:"Un documento de briefing.", c:"Un plan de autoprotección.", d:"Un diagrama de Gantt."}},
+      {topic:"Tema 3", q:"¿Qué significan las siglas de los derechos ARCO?",
+        a:{a:"Acceso, rectificación, concesión y oposición.", b:"Acceso, rectificación, cancelación y oposición.", c:"Acceso, reorientación, cancelación y oposición.", d:"Acceso, rectificación, cancelación y orientación."}},
+      {topic:"Tema 3", q:"En caso de que seamos una administración pública, ¿debemos someternos a algún criterio de contratación?",
+        a:{a:"Exclusivamente, a la especialización del proveedor.", b:"A la normativa de contratación privada de servicios.", c:"A la ley de contratación pública.", d:"Exclusivamente, al prestigio del proveedor."}},
+      {topic:"Tema 3", q:"Para la estructura de una actividad de gamificación, ¿en qué deberemos basarnos?",
+        a:{a:"En el uso de retos, incentivos y reglas del juego.", b:"En el tipo de recinto elegido.", c:"En el desarrollo del juego en dispositivos móviles.", d:"En las fechas del evento."}},
+      {topic:"Tema 3", q:"¿Qué tipo de proveedores son los OPC y DMC?",
+        a:{a:"Agencias.", b:"Venues o lugares para eventos.", c:"Servicios técnicos.", d:"Seguros."}},
+      {topic:"Tema 3", q:"¿Cuál de los siguientes criterios no corresponde a la búsqueda de proveedores?",
+        a:{a:"Capacidad de respuesta.", b:"Garantías.", c:"Número de seguidores en redes sociales.", d:"Prestigio del proveedor."}},
+
+      // TEMA 4 (15)
+      {topic:"Tema 4", q:"¿Qué estilo de vestimenta se considera adecuado para eventos empresariales formales?",
+        a:{a:"Business casual.", b:"Traje de baño.", c:"Ropa deportiva.", d:"Pijama de empresa."}},
+      {topic:"Tema 4", q:"¿Qué es el manual de protocolo empresarial?",
+        a:{a:"Un informe sobre el impacto de los eventos de la empresa.", b:"Un documento que regula el comportamiento y las normas dentro de una empresa.", c:"Un reglamento para la vestimenta del personal en eventos.", d:"Un conjunto de normas aplicables solo a eventos políticos."}},
+      {topic:"Tema 4", q:"¿Cuál de los siguientes elementos es clave en la planificación de un evento corporativo?",
+        a:{a:"El menú de la cafetería de la empresa.", b:"La ubicación de las sillas en la oficina.", c:"La cantidad de correos electrónicos enviados.", d:"La iluminación, decoración y señalética."}},
+      {topic:"Tema 4", q:"¿Cuál es la principal ventaja del uso de herramientas digitales en eventos?",
+        a:{a:"Permiten la interacción en tiempo real con el público.", b:"Sustituyen la presencia de asistentes.", c:"Hacen que los eventos sean más exclusivos.", d:"Eliminan la necesidad de planificar un evento."}},
+      {topic:"Tema 4", q:"¿Qué establece el protocolo institucional?",
+        a:{a:"La estructura de los informes de los eventos.", b:"El orden de intervención en reuniones empresariales.", c:"Las normas de vestimenta en eventos privados.", d:"La normativa y las costumbres aplicables a las instituciones públicas."}},
+      {topic:"Tema 4", q:"¿Cuál de las siguientes herramientas facilita la recopilación de preguntas en eventos en tiempo real?",
+        a:{a:"Slido.", b:"Photoshop.", c:"Canva.", d:"Excel."}},
+      {topic:"Tema 4", q:"¿Cuál de los siguientes aspectos regula el protocolo en la mesa?",
+        a:{a:"La estructura de los discursos en eventos.", b:"La organización de los documentos de una reunión.", c:"La forma de utilizar los cubiertos y el orden de los comensales.", d:"La ubicación de las sillas en una sala de conferencias."}},
+      {topic:"Tema 4", q:"¿Cuál es la diferencia entre protocolo y ceremonial?",
+        a:{a:"El protocolo es solo para eventos políticos, y el ceremonial, solo para eventos privados.", b:"El ceremonial es un documento que detalla el programa del evento.", c:"El protocolo establece reglas y normas, mientras que el ceremonial se centra en la organización de las formalidades del acto.", d:"No hay diferencia, ambos términos son sinónimos."}},
+      {topic:"Tema 4", q:"¿Qué elemento no forma parte de la identidad visual de un evento?",
+        a:{a:"La música.", b:"La iluminación.", c:"El guion de los discursos.", d:"La decoración."}},
+      {topic:"Tema 4", q:"¿Cómo se denomina la práctica de usar aromas personalizados en eventos para reforzar la identidad de una marca?",
+        a:{a:"Iluminación estratégica.", b:"Networking sensorial.", c:"Branding visual.", d:"Odotipos."}},
+      {topic:"Tema 4", q:"¿Cómo se colocan el cuchillo y el tenedor en la mesa para indicar que hemos terminado de comer?",
+        a:{a:"Cruzados en forma de «X» sobre el plato.", b:"Colocados fuera del plato en la mesa.", c:"Separados y con el tenedor boca abajo.", d:"En paralelo sobre el plato, en posición vertical."}},
+      {topic:"Tema 4", q:"¿Qué es el protocolo en el ámbito de los eventos?",
+        a:{a:"Un reglamento exclusivo para eventos deportivos.", b:"Un documento que recoge los discursos de los asistentes.", c:"Un conjunto de normas y costumbres que rigen la organización de eventos.", d:"La estructura legal de una empresa."}},
+      {topic:"Tema 4", q:"¿Qué protocolo se recomienda seguir en eventos virtuales?",
+        a:{a:"Tener el micrófono abierto todo el tiempo.", b:"Usar fondos ruidosos para llamar la atención.", c:"Mantener la cámara encendida en intervenciones importantes.", d:"No seguir normas, ya que no es un evento presencial."}},
+      {topic:"Tema 4", q:"¿Qué tecnología permite la proyección en 3D de productos en eventos?",
+        a:{a:"Marketing sensorial.", b:"Realidad aumentada.", c:"Redes sociales.", d:"Excel."}},
+      {topic:"Tema 4", q:"¿Qué distancia se considera apropiada para la comunicación en eventos de networking?",
+        a:{a:"Más de 3 metros.", b:"Menos de 50 centímetros.", c:"No hay una distancia recomendada.", d:"Entre 1,2 y 3,6 metros."}},
+
+      // TEMA 5 (15)
+      {topic:"Tema 5", q:"¿Cuál de los siguientes datos no es relevante para la evaluación de un evento?",
+        a:{a:"El color de las sillas utilizadas.", b:"La satisfacción de los asistentes.", c:"El número de inscripciones realizadas.", d:"La cantidad de interacciones en redes sociales."}},
+      {topic:"Tema 5", q:"¿Cuál de los siguientes aspectos es un indicador clave en la evaluación de eventos?",
+        a:{a:"Nivel de satisfacción del público.", b:"Nombre del proveedor de catering.", c:"El material de las credenciales.", d:"La duración del evento."}},
+      {topic:"Tema 5", q:"¿Cuál es la función principal de un informe de evaluación de eventos?",
+        a:{a:"Organizar la logística del evento en curso.", b:"Elegir la decoración del próximo evento.", c:"Seleccionar a los ponentes del próximo evento.", d:"Documentar los resultados y aprendizajes del evento."}},
+      {topic:"Tema 5", q:"¿Cuál de las siguientes opciones supone una ventaja del uso de dashboards en la evaluación de eventos?",
+        a:{a:"Permiten visualizar datos en tiempo real.", b:"Requieren menos personal para la evaluación.", c:"Eliminan la necesidad de hacer encuestas.", d:"Evitan la organización previa del evento."}},
+      {topic:"Tema 5", q:"¿Por qué es importante analizar los comentarios de los asistentes en redes sociales?",
+        a:{a:"Para determinar la calidad del servicio de catering.", b:"Para medir el impacto y la percepción del evento.", c:"Para conocer la duración exacta de cada actividad.", d:"Para organizar futuras ediciones de eventos."}},
+      {topic:"Tema 5", q:"¿Qué herramienta se recomienda para el control del aforo en eventos presenciales?",
+        a:{a:"Documentos impresos.", b:"Listas de asistencia manuales.", c:"Pulseras RFID.", d:"Formularios en papel."}},
+      {topic:"Tema 5", q:"¿Cómo se puede evaluar el impacto financiero de un evento?",
+        a:{a:"Analizando los ingresos y gastos generados.", b:"Revisando las fotografías del evento.", c:"Analizando los comentarios de los asistentes.", d:"Contando el número de mesas utilizadas."}},
+      {topic:"Tema 5", q:"¿Cuál es el objetivo principal de la supervisión de eventos?",
+        a:{a:"Gestionar exclusivamente los aspectos financieros.", b:"Garantizar que cada aspecto del evento se ejecute según lo planificado.", c:"Asegurar que todos los ponentes lleguen puntuales.", d:"Solo verificar la asistencia de los participantes."}},
+      {topic:"Tema 5", q:"¿Qué acción forma parte de la memoria técnica del evento?",
+        a:{a:"Decidir la temática del evento.", b:"Seleccionar a los ponentes.", c:"Presentar un informe con los resultados obtenidos.", d:"Definir el presupuesto inicial."}},
+      {topic:"Tema 5", q:"¿Cuál de las siguientes opciones supone un beneficio de la evaluación de eventos?",
+        a:{a:"Identificar mejoras para futuras ediciones.", b:"Garantizar que todos los asistentes usen la misma vestimenta.", c:"Evitar el uso de tecnología en los eventos futuros.", d:"Evitar la organización de eventos en el futuro."}},
+      {topic:"Tema 5", q:"¿Cuál de los siguientes datos es clave en el análisis económico de un evento?",
+        a:{a:"El color del escenario.", b:"La cantidad de discursos realizados.", c:"El número de asistentes.", d:"El coste del local y el personal contratado."}},
+      {topic:"Tema 5", q:"¿Qué tecnología se utiliza para medir la participación en eventos virtuales?",
+        a:{a:"Plataformas como Zoom o Microsoft Teams.", b:"Documentos en formato PDF.", c:"Análisis de correo electrónico.", d:"Invitaciones físicas."}},
+      {topic:"Tema 5", q:"¿Qué herramienta facilita la recopilación de datos de interacción en redes sociales durante un evento?",
+        a:{a:"Procesadores de texto.", b:"Hootsuite o Sprout Social.", c:"Documentos físicos.", d:"Aplicaciones de mensajería."}},
+      {topic:"Tema 5", q:"¿Qué método permite conocer la percepción del evento por parte de los asistentes?",
+        a:{a:"Observación directa.", b:"Fotografías del evento.", c:"Encuestas de evaluación.", d:"La lista de invitados."}},
+      {topic:"Tema 5", q:"¿Qué acción de las siguientes es clave en la fase de evaluación de eventos?",
+        a:{a:"Preparar la decoración del evento.", b:"Elegir los ponentes.", c:"Enviar encuestas de satisfacción a los asistentes.", d:"Definir la temática del evento."}}
+    ];
+
+    const questions = rawQuestions.map((rq, idx) => ({
+      topic: rq.topic,
+      question: rq.q,
+      answers: rq.a,
+      correct: answerKey[idx]
+    }));
+
+    if (questions.length !== answerKey.length) {
+      console.error("ERROR: nº preguntas y nº respuestas no coinciden", questions.length, answerKey.length);
+      alert("ERROR: nº preguntas y nº respuestas no coinciden. Revisa answerKey.");
+    }
+
+    const quizContainer = document.getElementById("quiz");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusPill = document.getElementById("statusPill");
+    let answeredCount = 0;
+
+    function updateStatus() {
+      statusPill.textContent = `Respondidas: ${answeredCount} / ${questions.length}`;
+    }
+
+    function createQuestionCard(q, index) {
+      const card = document.createElement("div");
+      card.className = "question";
+
+      const topic = document.createElement("div");
+      topic.className = "topic";
+      topic.textContent = q.topic;
+      card.appendChild(topic);
+
+      const title = document.createElement("h3");
+      title.textContent = `${index + 1}. ${q.question}`;
+      card.appendChild(title);
+
+      const answersDiv = document.createElement("div");
+      answersDiv.className = "answers";
+
+      const hint = document.createElement("div");
+      hint.className = "hint";
+
+      const order = ["a","b","c","d"];
+      for (const key of order) {
+        const text = q.answers[key];
+        if (!text) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.key = key;
+        btn.textContent = `${key.toUpperCase()}. ${text}`;
+        btn.addEventListener("click", () => handleAnswerClick(q, answersDiv, btn, hint));
+        answersDiv.appendChild(btn);
+      }
+
+      card.appendChild(answersDiv);
+      card.appendChild(hint);
+      return card;
+    }
+
+    function handleAnswerClick(q, answersDiv, clickedButton, hintEl) {
+      const allButtons = Array.from(answersDiv.querySelectorAll("button"));
+      if (allButtons.every(b => b.disabled)) return;
+
+      allButtons.forEach(btn => btn.disabled = true);
+
+      const selectedKey = clickedButton.dataset.key;
+
+      if (selectedKey === q.correct) {
+        clickedButton.classList.add("correct");
+        clickedButton.textContent += " ✅";
+        hintEl.textContent = "Correcta ✅";
+        hintEl.classList.add("ok");
+        hintEl.classList.remove("bad");
+      } else {
+        clickedButton.classList.add("incorrect");
+        clickedButton.textContent += " ❌";
+
+        const correctBtn = allButtons.find(btn => btn.dataset.key === q.correct);
+        if (correctBtn) {
+          correctBtn.classList.add("correct");
+          correctBtn.textContent += " ✅";
+        }
+
+        hintEl.textContent = "Incorrecta ❌";
+        hintEl.classList.add("bad");
+        hintEl.classList.remove("ok");
+      }
+
+      hintEl.style.display = "block";
+      answeredCount += 1;
+      updateStatus();
+    }
+
+    function renderQuiz() {
+      quizContainer.innerHTML = "";
+      answeredCount = 0;
+      updateStatus();
+      questions.forEach((q, idx) => quizContainer.appendChild(createQuestionCard(q, idx)));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    resetBtn.addEventListener("click", renderQuiz);
+    renderQuiz();
+  </script>
+</body>
+</html>
